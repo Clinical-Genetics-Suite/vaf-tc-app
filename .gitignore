@@ -6,6 +6,7 @@ venv/
 
 # Local tooling / editor settings
 .claude/
+CLAUDE.md
 
 # Manuscript working files (kept locally, not part of the published app)
 *.docx
