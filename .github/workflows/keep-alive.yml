@@ -23,47 +23,105 @@ jobs:
       - name: Wake up Streamlit apps
         run: |
           cat > wake.js << 'SCRIPT_EOF'
-          const { chromium } = require('playwright');
+          const { chromium } = require("playwright");
 
+          // 起こしたいアプリの URL を全部ここに（末尾スラッシュ付き）
           const URLS = [
             'https://vaf-tc-app.streamlit.app/',
             'https://vaf-tc-app-ja.streamlit.app/',
           ];
 
+          // スリープではなく「壊れている」画面の目印（Streamlit 側の英語の定型文）
+          const BROKEN_TEXTS = [
+            [/gone over its resource limits/i, "resource limits（メモリ等の上限超過で公開停止）"],
+            [/Error running app/i, "Error running app（起動失敗）"],
+            [/Oh no\./, "Oh no.（Streamlit のエラー画面）"],
+          ];
+
+          // 外側のページとアプリの枠（iframe）の両方を調べる。Streamlit 全体の障害告知の枠（statuspage.io）は除く
+          const appFrames = (page) => page.frames().filter((f) => !f.url().includes("statuspage.io"));
+
+          async function allText(page) {
+            let text = "";
+            for (const f of appFrames(page)) {
+              try { text += "\n" + (await f.locator("body").innerText({ timeout: 5000 })); } catch (e) {}
+            }
+            return text;
+          }
+
+          async function hasAppException(page) {
+            for (const f of appFrames(page)) {
+              try { if ((await f.locator('[data-testid="stException"]').count()) > 0) return true; } catch (e) {}
+            }
+            return false;
+          }
+
+          // 壊れていれば理由を、正常なら null を返す
+          async function diagnose(page, status) {
+            if (status && status >= 400) return `HTTP ${status}（開けない）`;
+            const text = await allText(page);
+            for (const [re, label] of BROKEN_TEXTS) if (re.test(text)) return label;
+            if (await hasAppException(page)) return "アプリ内のエラー表示（ImportError など）";
+            return null;
+          }
+
           (async () => {
             const browser = await chromium.launch();
             const wereAsleep = [];
+            const broken = [];
             for (const url of URLS) {
+              const page = await browser.newPage();
               try {
-                const context = await browser.newContext();
-                const page = await context.newPage();
                 console.log(`Visiting ${url}`);
-                await page.goto(url, { waitUntil: 'networkidle', timeout: 60000 });
+                let status = null;
+                try {
+                  const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+                  status = resp ? resp.status() : null;
+                } catch (e) {
+                  console.log("  navigation timeout - continuing anyway");
+                }
+                await page.waitForTimeout(5000); // スリープ画面の JS が描画されるのを待つ
 
-                const wakeBtn = page.getByRole('button', { name: /get this app back up/i });
-                if (await wakeBtn.count() > 0) {
+                // スリープ画面には "Yes, get this app back up!" ボタンがある
+                const btn = page.locator('button:has-text("get this app back up")');
+                if ((await btn.count()) > 0) {
                   wereAsleep.push(url);
-                  console.log('  -> App was sleeping. Clicking wake button...');
-                  await wakeBtn.click();
-                  await page.waitForTimeout(30000);
-                  console.log('  -> Wake signal sent.');
+                  console.log("  -> asleep -> clicking wake button");
+                  await btn.first().click();
+                  await page.waitForTimeout(45000); // スピンアップ待ち
+                  console.log("  -> wake signal sent");
+                  status = null; // 起こした後は最初の応答コードは関係ない
                 } else {
-                  console.log('  -> App was already awake.');
+                  await page.waitForTimeout(10000); // アプリ本体が描画され、エラーがあれば表示されるのを待つ
                 }
 
-                await context.close();
+                // 起きている（または起こした）アプリが壊れていないか
+                const problem = await diagnose(page, status);
+                if (problem) {
+                  broken.push(`${url} : ${problem}`);
+                  console.log(`  -> BROKEN: ${problem}`);
+                } else {
+                  console.log("  -> OK (app is up)");
+                }
               } catch (e) {
-                console.error(`  -> Failed for ${url}: ${e.message}`);
+                broken.push(`${url} : 確認中にエラー（${e.message}）`);
+                console.error(`  -> failed for ${url}: ${e.message}`);
+              } finally {
+                await page.close();
               }
             }
             await browser.close();
 
-            // If any app was found asleep, fail the run so GitHub emails a notification.
-            // (The apps are re-woken above; failing is purely to alert you.)
+            // 寝ていた・壊れていたアプリがあれば run を失敗させ、GitHub 既定の「ワークフロー失敗メール」で通知する
+            if (broken.length > 0) {
+              console.error(`\nALERT: ${broken.length} app(s) are DOWN (not just sleeping). Reboot them on share.streamlit.io:`);
+              for (const b of broken) console.error(`  - ${b}`);
+            }
             if (wereAsleep.length > 0) {
-              console.error(`\nALERT: ${wereAsleep.length} app(s) were found ASLEEP and have been re-woken:`);
-              for (const u of wereAsleep) console.error(`  - ${u}`);
-              console.error('Failing this run to trigger a GitHub notification. Apps should be back up now.');
+              console.error(`\nALERT: ${wereAsleep.length} app(s) were ASLEEP (now re-woken): ${wereAsleep.join(", ")}`);
+            }
+            if (broken.length > 0 || wereAsleep.length > 0) {
+              console.error("Failing this run to trigger a GitHub notification.");
               process.exit(1);
             }
           })();
