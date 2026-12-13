@@ -128,11 +128,19 @@ streamlit run app.py
 
 | File | Description |
 |------|-------------|
-| app.py | Main Streamlit application (ver 3.6) |
+| vaf_tc_core.py | The application itself, English and Japanese in one (ver 3.7) |
+| app.py | Entry point of the English app (opens in English) |
+| app_ja.py | Entry point of the Japanese app (opens in Japanese) |
 | requirements.txt | Python dependencies |
 | VAF-TC theoretical_model.xlsx | Excel file for generating theoretical VAF-TC curves |
 | VAF_TC_theoretical_model.csv | CSV version of the theoretical model data |
 | data_dictionary.txt | Variable definitions for the theoretical model |
+
+## Changelog (ver 3.7)
+
+- **Added** a language switch (日本語 / English) at the top of the sidebar. Inputs, including an uploaded CSV, are kept when switching. The language can also be set in the URL with `?lang=ja` or `?lang=en`.
+- **Merged** the English and Japanese apps into a single implementation (`vaf_tc_core.py`); `app.py` and `app_ja.py` now only choose the default language, so both existing URLs keep working. Formulas, thresholds and messages are unchanged (output verified identical to ver 3.6 in both languages).
+- **Added** the version and update date under the title.
 
 ## Changelog (ver 3.6)
 

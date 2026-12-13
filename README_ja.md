@@ -127,12 +127,19 @@ streamlit run app_ja.py     # 日本語版
 
 | ファイル | 説明 |
 |------|-------------|
-| app.py | メインStreamlitアプリ・英語版(ver 3.6) |
-| app_ja.py | メインStreamlitアプリ・日本語版(ver 3.6) |
+| vaf_tc_core.py | アプリ本体・英語版と日本語版を1本にまとめたもの(ver 3.7) |
+| app.py | 英語版の入口(英語で開く) |
+| app_ja.py | 日本語版の入口(日本語で開く) |
 | requirements.txt | Pythonの依存パッケージ |
 | VAF-TC theoretical_model.xlsx | VAF-TC理論曲線生成用Excelファイル |
 | VAF_TC_theoretical_model.csv | 理論モデルデータのCSV版 |
 | data_dictionary.txt | 理論モデルの変数定義 |
+
+## 変更履歴(ver 3.7)
+
+- **追加** サイドバーの一番上に言語切替(日本語 / English)を設置。切り替えても入力値やアップロードしたCSVは保持される。URL に `?lang=ja` / `?lang=en` を付けて言語を指定することもできる。
+- **統合** 英語版と日本語版を1本の実装(`vaf_tc_core.py`)にまとめた。`app.py` と `app_ja.py` は既定の言語を決めるだけになり、既存の2つのURLはそのまま使える。計算式・閾値・判定文は変更していない(日英とも ver 3.6 と表示内容が一致することを照合済み)。
+- **追加** タイトルの直下にバージョンと更新日を表示。
 
 ## 変更履歴(ver 3.6)
 

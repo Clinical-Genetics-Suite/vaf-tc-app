@@ -10,7 +10,9 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 
-APP_VERSION = "3.6"
+# Bump both on every release; they are shown under the title and in the footer.
+APP_VERSION = "3.7"
+APP_UPDATED = "2026-12-13"
 LANGS = ("ja", "en")
 LANG_NAMES = {"ja": "日本語", "en": "English"}
 
@@ -160,6 +162,7 @@ def run(default_lang="en"):
     # 2. Title — the name used in Kashima M, et al. J Hum Genet (2026),
     #    doi:10.1038/s10038-026-01494-7
     st.title("🧬 VAF–TC Visualizer")
+    st.caption(tr(f"ver {APP_VERSION} (updated {APP_UPDATED})", f"ver {APP_VERSION}（{APP_UPDATED} 更新）"))
     st.markdown(tr(
         "Interactive visual tool for germline/somatic variant differentiation in tumor-only sequencing.",
         "腫瘍単独シーケンシングにおける生殖細胞系列・体細胞変異の鑑別を支援するインタラクティブ可視化ツール。",
@@ -550,4 +553,4 @@ def run(default_lang="en"):
 
     # 7. Footer
     st.divider()
-    st.caption(f"VAF–TC Visualizer | Clinical Genetics Suite | ver {APP_VERSION} ✅")
+    st.caption(f"VAF–TC Visualizer | Clinical Genetics Suite | ver {APP_VERSION} ({APP_UPDATED}) ✅")
