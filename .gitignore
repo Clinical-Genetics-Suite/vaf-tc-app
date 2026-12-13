@@ -8,6 +8,10 @@ venv/
 .claude/
 CLAUDE.md
 
+# Local Streamlit secrets (Supabase URL / key for the access counter).
+# On Streamlit Cloud these go in each app's Settings > Secrets instead.
+.streamlit/secrets.toml
+
 # Manuscript working files (kept locally, not part of the published app)
 *.docx
 *.pptx

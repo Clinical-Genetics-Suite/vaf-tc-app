@@ -128,13 +128,20 @@ streamlit run app.py
 
 | File | Description |
 |------|-------------|
-| vaf_tc_core.py | The application itself, English and Japanese in one (ver 3.7) |
+| vaf_tc_core.py | The application itself, English and Japanese in one (ver 3.8) |
 | app.py | Entry point of the English app (opens in English) |
 | app_ja.py | Entry point of the Japanese app (opens in Japanese) |
 | requirements.txt | Python dependencies |
 | VAF-TC theoretical_model.xlsx | Excel file for generating theoretical VAF-TC curves |
 | VAF_TC_theoretical_model.csv | CSV version of the theoretical model data |
 | data_dictionary.txt | Variable definitions for the theoretical model |
+| supabase/access_counter.sql | Database setup for the access counter (Supabase) |
+
+## Changelog (ver 3.8)
+
+- **Added** an access counter at the bottom of the page ("Visits: N (since date)"). Like the UMIN counters, each browser is counted at most once per day; reloads and language switches do not add to it. The count is kept in Supabase, and only the date, language and number of visits are recorded (no IP addresses, no inputs).
+- The keep-alive workflow opens the apps with `?keepalive=1`, which shows the counter without counting, and reads the total every 3 hours so the free Supabase project is not paused.
+- If Supabase is not configured or unreachable, the counter is simply not shown; the app itself is unaffected.
 
 ## Changelog (ver 3.7)
 

@@ -26,9 +26,10 @@ jobs:
           const { chromium } = require("playwright");
 
           // 起こしたいアプリの URL を全部ここに（末尾スラッシュ付き）
+          // ?keepalive=1 は「巡回なのでアクセスカウンターを数えない」目印（vaf_tc_core.py）
           const URLS = [
-            'https://vaf-tc-app.streamlit.app/',
-            'https://vaf-tc-app-ja.streamlit.app/',
+            'https://vaf-tc-app.streamlit.app/?keepalive=1',
+            'https://vaf-tc-app-ja.streamlit.app/?keepalive=1',
           ];
 
           // スリープではなく「壊れている」画面の目印（Streamlit 側の英語の定型文）
@@ -127,6 +128,27 @@ jobs:
           })();
           SCRIPT_EOF
           node wake.js
+
+  counter-ping:
+    # アクセスカウンターの置き場（Supabase 無料プロジェクト "access-counters"）は、
+    # 1週間ほど利用が無いと一時停止する。3時間ごとに合計を読むだけの呼び出しをして止まらないようにする。
+    # total_visits は数を増やさない。止まっていればこの job が失敗し、メールで気づける。
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the visit total from Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Supabase の Secrets が未設定のため省略（リポジトリの Settings > Secrets and variables > Actions）"
+            exit 0
+          fi
+          curl -fsS --max-time 30 -X POST "$SUPABASE_URL/rest/v1/rpc/total_visits" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"p_app":"vaf-tc"}'
+          echo
 
   keepalive:
     # Reset GitHub's 60-day inactivity timer so this scheduled workflow is never

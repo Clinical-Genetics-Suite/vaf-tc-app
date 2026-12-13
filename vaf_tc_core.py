@@ -5,13 +5,16 @@
 言語は利用者ごとの session_state に持ち、run() の局所変数として使うので、
 同時に開いている別の利用者の言語とは混ざらない。
 """
+import json
+
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 
 # Bump both on every release; they are shown under the title and in the footer.
-APP_VERSION = "3.7"
+APP_VERSION = "3.8"
 APP_UPDATED = "2026-12-13"
 LANGS = ("ja", "en")
 LANG_NAMES = {"ja": "日本語", "en": "English"}
@@ -139,6 +142,81 @@ def get_compatible_models(tc_val, vaf_val):
 def _initial_lang(default_lang):
     q = st.query_params.get("lang", "")
     return q if q in LANGS else default_lang
+
+
+# Access counter — Supabase project "access-counters" (see supabase/access_counter.sql).
+# Counted once per browser per day, like the UMIN npc.cgi counters: the browser remembers
+# the last counted date in localStorage. The keep-alive bot opens the app with ?keepalive=1
+# and is shown the total without being counted.
+COUNTER_APP = "vaf-tc"
+COUNTER_DATE_SLOT = "vafTcCounterDate"
+
+_COUNTER_HTML = """
+<style>html, body { margin: 0; padding: 0; }</style>
+<div id="c" style="font-family:'Source Sans Pro','Source Sans 3',sans-serif;font-size:14px;
+  color:rgba(49,51,63,0.6);line-height:24px;"></div>
+<script>
+(async () => {
+  const CFG = __CFG__;
+  const el = document.getElementById("c");
+  const now = new Date();
+  const today = now.getFullYear() + "-" + (now.getMonth() + 1) + "-" + now.getDate();
+  let counted = false;
+  try { counted = localStorage.getItem(CFG.dateSlot) === today; } catch (e) {}
+  const doCount = !CFG.readOnly && !counted;
+  // Mark first, so a quick rerun (e.g. a language switch) cannot count twice.
+  if (doCount) { try { localStorage.setItem(CFG.dateSlot, today); } catch (e) {} }
+  const fn = doCount ? "count_visit" : "total_visits";
+  const body = doCount ? { p_app: CFG.app, p_lang: CFG.lang } : { p_app: CFG.app };
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const r = await fetch(CFG.url + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { "apikey": CFG.key, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    if (!j || j.total == null) throw new Error("no total");
+    const n = Number(j.total).toLocaleString("en-US");
+    el.textContent = CFG.lang === "ja"
+      ? "訪問数 " + n + "（" + j.since + " から）"
+      : "Visits: " + n + " (since " + j.since + ")";
+  } catch (e) {
+    // The counter is decoration: on any failure show nothing, and let the next visit count.
+    if (doCount) { try { localStorage.removeItem(CFG.dateSlot); } catch (e2) {} }
+  }
+})();
+</script>
+"""
+
+
+def _counter_config():
+    try:
+        sb = st.secrets["supabase"]
+        return str(sb["url"]).rstrip("/"), str(sb["publishable_key"])
+    except Exception:
+        return None
+
+
+def render_access_counter(lang):
+    cfg = _counter_config()
+    if cfg is None:
+        return
+    url, key = cfg
+    payload = {
+        "url": url,
+        "key": key,
+        "app": COUNTER_APP,
+        "lang": lang,
+        "dateSlot": COUNTER_DATE_SLOT,
+        "readOnly": st.query_params.get("keepalive") == "1",
+    }
+    # "</" is escaped so the JSON can never close the <script> element.
+    cfg_js = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    components.html(_COUNTER_HTML.replace("__CFG__", cfg_js), height=30)
 
 
 def run(default_lang="en"):
@@ -554,3 +632,4 @@ def run(default_lang="en"):
     # 7. Footer
     st.divider()
     st.caption(f"VAF–TC Visualizer | Clinical Genetics Suite | ver {APP_VERSION} ({APP_UPDATED}) ✅")
+    render_access_counter(lang)

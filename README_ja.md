@@ -127,13 +127,20 @@ streamlit run app_ja.py     # 日本語版
 
 | ファイル | 説明 |
 |------|-------------|
-| vaf_tc_core.py | アプリ本体・英語版と日本語版を1本にまとめたもの(ver 3.7) |
+| vaf_tc_core.py | アプリ本体・英語版と日本語版を1本にまとめたもの(ver 3.8) |
 | app.py | 英語版の入口(英語で開く) |
 | app_ja.py | 日本語版の入口(日本語で開く) |
 | requirements.txt | Pythonの依存パッケージ |
 | VAF-TC theoretical_model.xlsx | VAF-TC理論曲線生成用Excelファイル |
 | VAF_TC_theoretical_model.csv | 理論モデルデータのCSV版 |
 | data_dictionary.txt | 理論モデルの変数定義 |
+| supabase/access_counter.sql | アクセスカウンター用のデータベース設定(Supabase) |
+
+## 変更履歴(ver 3.8)
+
+- **追加** 画面の最下部にアクセスカウンター(「訪問数 N(開始日 から)」)を設置。UMINのカウンターと同じく、同じブラウザは1日1回だけ数え、再読み込みや言語切替では増えない。数はSupabaseに保存し、記録するのは日付・言語・回数のみ(IPアドレスや入力値は記録しない)。
+- keep-alive の巡回は `?keepalive=1` 付きで開き、カウンターを数えずに表示だけ確認する。あわせて3時間ごとに合計を読み、Supabase 無料プロジェクトの一時停止を防ぐ。
+- Supabase が未設定・接続不可のときはカウンターを表示しないだけで、アプリ本体の動作には影響しない。
 
 ## 変更履歴(ver 3.7)
 
